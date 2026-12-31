@@ -731,6 +731,11 @@ DisplayError ColorManagerProxy::ConvertToPPFeatures(const HwConfigOutputParams &
   for (auto it = params.payload.begin(); it != params.payload.end(); it++) {
     error = color_intf_->ColorIntfConvertFeature(UINT32(display_id_), *it, out_data);
     if (error != kErrorNone) {
+      if (it->hw_asset == kPbGC && error == kErrorParameters) {
+        DLOGW("Ignoring empty %s feature during PP conversion", it->hw_asset.c_str());
+        error = kErrorNone;
+        continue;
+      }
       if (error == kErrorNotSupported)
         DLOGW("Failed to convert %s feature to PPFeature : err %d", it->hw_asset.c_str(), error);
       else
