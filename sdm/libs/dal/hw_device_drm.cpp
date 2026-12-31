@@ -888,6 +888,25 @@ void HWDeviceDRM::InitializeConfigs() {
       }
   }
 
+  const auto &preferred = connector_info_.modes[current_mode_index_];
+  int arr_enabled = 0;
+  if (connector_info_.type == DRM_MODE_CONNECTOR_DSI &&
+      preferred.cur_panel_mode == DRM_MODE_FLAG_CMD_MODE_PANEL &&
+      preferred.mode.hdisplay == 1264 && preferred.mode.vdisplay == 2780 &&
+      Debug::GetProperty("vendor.display.enable_arr_vrr", &arr_enabled) == kErrorNone &&
+      arr_enabled == 1) {
+    auto peak = std::find_if(connector_info_.modes.begin(), connector_info_.modes.end(),
+                             [&preferred](const auto &candidate) {
+                               return candidate.cur_panel_mode == preferred.cur_panel_mode &&
+                                      candidate.mode.hdisplay == preferred.mode.hdisplay &&
+                                      candidate.mode.vdisplay == preferred.mode.vdisplay &&
+                                      candidate.mode.vrefresh == 120;
+                             });
+    if (peak != connector_info_.modes.end()) {
+      current_mode_index_ = UINT32(peak - connector_info_.modes.begin());
+    }
+  }
+
   display_attributes_.resize(connector_info_.modes.size());
 
   for (uint32_t i = 0; i < connector_info_.modes.size(); i++) {
