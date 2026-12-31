@@ -3262,6 +3262,24 @@ bool SDMDisplay::IsActiveConfigApplied(int64_t time,
   return IsTimeAfterOrEqualVsyncTime(time, vsync_applied_time);
 }
 
+bool SDMDisplay::IsArrVrrEnabled() const {
+  if (type_ != kBuiltIn || !is_cmd_mode_ || variable_config_map_.empty()) {
+    return false;
+  }
+  int enabled = 0;
+  SDMDebugHandler::Get()->GetProperty("vendor.display.enable_arr_vrr", &enabled);
+  if (enabled != 1) {
+    return false;
+  }
+  return std::all_of(variable_config_map_.begin(), variable_config_map_.end(),
+                     [](const auto &entry) {
+                       const auto &mode = entry.second;
+                       return mode.x_pixels == 1264 && mode.y_pixels == 2780 &&
+                              mode.vsync_period_ns > 0 && mode.avr_step == 0 &&
+                              (mode.fps == 60 || mode.fps == 90 || mode.fps == 120);
+                     });
+}
+
 bool SDMDisplay::IsSameGroup(Config config_id1, Config config_id2) {
   const auto &variable_config1 = variable_config_map_.find(config_id1);
   const auto &variable_config2 = variable_config_map_.find(config_id2);
@@ -3270,6 +3288,10 @@ bool SDMDisplay::IsSameGroup(Config config_id1, Config config_id2) {
       (variable_config2 == variable_config_map_.end())) {
     DLOGE("Invalid config: %u, %u", config_id1, config_id2);
     return false;
+  }
+
+  if (IsArrVrrEnabled()) {
+    return config_id1 == config_id2;
   }
 
   DisplayConfigVariableInfo config_info1 = variable_config1->second;
